@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Convert RGB images into interactive 3D point clouds using Depth Anything V2">
+
+    <title>Depth3D | RGB to 3D Point Cloud</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+        }
+    }
+    </script>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <div class="app-shell">
+        <header class="navbar">
+            <div class="nav-brand">
+                <span class="nav-icon">&#9654;</span>
+                <span class="nav-title">Depth3D</span>
+                <span class="nav-badge">V2</span>
+            </div>
+            <p class="nav-tagline">RGB to 3D Point Cloud</p>
+        </header>
+
+        <main class="workspace">
+            <aside class="sidebar">
+                <section class="panel">
+                    <h2 class="section-title">1. Upload Image</h2>
+                    <div class="upload-area" id="uploadArea">
+                        <input type="file" id="imageInput" accept="image/png, image/jpeg" class="file-input">
+                        <label for="imageInput" class="upload-label">
+                            <span class="upload-icon">&#8593;</span>
+                            <div class="upload-copy">
+                                <span class="upload-text">Choose image</span>
+                                <span class="upload-hint">PNG / JPG &middot; Max 10 MB</span>
+                            </div>
+                        </label>
+                        <button id="uploadButton" class="btn btn-primary btn-full">Upload</button>
+                    </div>
+                    <div id="uploadStatus" class="status hidden"></div>
+                </section>
+                <section class="panel">
+                    <div class="section-header">
+                        <h2 class="section-title">Previews</h2>
+                        <span class="section-hint">Click to expand</span>
+                    </div>
+                    <div class="preview-grid">
+                        <div class="preview-item">
+                            <span class="preview-label">Original</span>
+                            <div class="preview-wrapper" data-expand-target="imagePreview" data-expand-title="Original Image" role="button" tabindex="0" aria-label="Expand original image">
+                                <img id="imagePreview" alt="Original" class="preview-img">
+                                <span class="expand-badge">&#x2922;</span>
+                            </div>
+                        </div>
+                        <div class="preview-item">
+                            <span class="preview-label">Depth Map</span>
+                            <div class="preview-wrapper" data-expand-target="depthPreview" data-expand-title="Depth Map" role="button" tabindex="0" aria-label="Expand depth map">
+                                <img id="depthPreview" alt="Depth" class="preview-img">
+                                <span class="expand-badge">&#x2922;</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section class="panel">
+                    <h2 class="section-title">2. Generate 3D</h2>
+                    <div class="actions">
+                        <button id="depthButton" class="btn btn-secondary">Generate Depth</button>
+                        <button id="pointCloudButton" class="btn btn-primary">Generate Cloud</button>
+                    </div>
+                    <div id="actionStatus" class="status hidden"></div>
+                </section>
+
+                <footer class="sidebar-footer">
+                    <span>&copy; 2026 Depth3D</span>
+                </footer>
+            </aside>
+            <section class="viewer-panel">
+                <div class="viewer-header">
+                    <h2 class="section-title">3. 3D Visualization</h2>
+                    <span class="viewer-hint">Drag to rotate &middot; Scroll to zoom</span>
+                </div>
+                <div id="pointCloudViewer">
+                    <span>3D visualization will appear here</span>
+                </div>
+            </section>
+        </main>
+    </div>
+    <div id="imageModal" class="modal hidden" aria-hidden="true">
+        <div class="modal-backdrop" id="modalBackdrop"></div>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <span id="modalTitle" class="modal-title">Preview</span>
+                <button id="modalClose" class="modal-close" aria-label="Close preview">&times;</button>
+            </div>
+            <div class="modal-body">
+                <img id="modalImage" alt="Expanded preview" class="modal-img">
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script type="module" src="/static/js/viewer.js"></script>
+    <script>
+        (function () {
+            const modal = document.getElementById("imageModal");
+            const modalImg = document.getElementById("modalImage");
+            const modalTitle = document.getElementById("modalTitle");
+            const closeBtn = document.getElementById("modalClose");
+            const backdrop = document.getElementById("modalBackdrop");
+
+            function openModal(imgEl, title) {
+                if (!imgEl || !imgEl.getAttribute("src")) return;
+                modalImg.src = imgEl.src;
+                modalTitle.textContent = title;
+                modal.classList.remove("hidden");
+                modal.setAttribute("aria-hidden", "false");
+            }
+
+            function closeModal() {
+                modal.classList.add("hidden");
+                modal.setAttribute("aria-hidden", "true");
+                modalImg.removeAttribute("src");
+            }
+
+            document.querySelectorAll("[data-expand-target]").forEach((wrapper) => {
+                const targetId = wrapper.getAttribute("data-expand-target");
+                const title = wrapper.getAttribute("data-expand-title") || "Preview";
+
+                wrapper.addEventListener("click", () => {
+                    openModal(document.getElementById(targetId), title);
+                });
+
+                wrapper.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openModal(document.getElementById(targetId), title);
+                    }
+                });
+            });
+
+            closeBtn.addEventListener("click", closeModal);
+            backdrop.addEventListener("click", closeModal);
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+                    closeModal();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
